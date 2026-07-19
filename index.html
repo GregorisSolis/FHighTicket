@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Formulário para geração de mini ofertas">
+    <title>FHT | Form</title>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100dvh;
+            background: linear-gradient(135deg,
+                    #A8F5E2 0%,
+                    #6EE7D8 50%,
+                    #40E0D0 100%);
+        }
+
+        .card {
+            animation: fadeIn 0.5s;
+            width: 320px;
+            padding: 20px;
+            border: 1px solid #fff;
+            border-radius: 6px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            background-color: #fff;
+            flex-direction: column;
+            margin: auto;
+        }
+
+        form {
+            min-height: 400px;
+            display: flex;
+        }
+
+        #container-result {
+            display: none;
+            transition: all 0.3s ease-in-out;
+        }
+
+
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .container-form-input {
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        button {
+            background-color: #10b0a0;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: linear-gradient(135deg, #3acebf 100%, #008070 50%, #458071 0%);
+            box-shadow: 0 4px 30px 0 #40e0d094;
+            transition: all 0.3s ease-in-out;
+        }
+
+        .container-modal-alert {
+            position: fixed;
+            inset: 0;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .overlay {
+            position: absolute;
+            inset: 0;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            background: rgba(0, 0, 0, 0.35);
+        }
+
+        .alert {
+            position: relative;
+            z-index: 1;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .alert button {
+            margin-top: 14px;
+            background-color: #10b0a0;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        #container-result button {
+            margin-top: 20px;
+        }
+
+        #result {
+            display: block;
+            margin-top: 20px;
+            font-size: 16px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .card {
+                width: 80%;
+                padding: 15px;
+            }
+
+            .alert {
+                width: 85%;
+                padding: 15px;
+            }
+
+            input {
+                font-size: 14px;
+            }
+
+            button {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+
+
+
+<body>
+
+
+    <form class="card" id="form_mini_generator" onsubmit="submitOfferInfo(event)">
+
+        <h1>Mini Gerador</h1>
+
+        <div class="container-form-input">
+            <label for="offer_name">Nome da oferta:</label>
+            <input type="text" id="offer_name" name="offer_name" placeholder="Digite o nome da oferta"
+                autocomplete="off" required>
+        </div>
+
+        <div class="container-form-input">
+            <label for="promised_result">Resultado prometido:</label>
+            <input type="text" id="promised_result" name="promised_result" autocomplete="off"
+                placeholder="Digite o resultado prometido" required>
+        </div>
+
+        <div class="container-form-input">
+            <label for="public">Público:</label>
+            <input type="text" id="public" name="public" placeholder="Digite o público" autocomplete="off" required>
+        </div>
+
+        <button id="button_send" type="submit">Enviar</button>
+
+    </form>
+
+    <section class="card" id="container-result">
+        <h1>Resultado</h1>
+
+        <span id="result"></span>
+
+        <button onclick="clearResult()">Limpar</button>
+    </section>
+
+    <section class="container-modal-alert" role="dialog" aria-modal="true">
+        <div class="overlay"></div>
+        <div class="alert">
+            <p id="alert-message" aria-live="assertive">Todos os campos são obrigatórios.</p>
+            <button onclick="closeModal()">Ok, fechar</button>
+        </div>
+    </section>
+
+
+</body>
+
+
+<script>
+
+    const API = 'http://localhost:3000';
+
+    async function submitOfferInfo(event) {
+        event.preventDefault();
+
+        let offerName = document.getElementById('offer_name').value;
+        let promisedResult = document.getElementById('promised_result').value;
+        let publicValue = document.getElementById('public').value;
+
+        offerName = offerName.trim();
+        promisedResult = promisedResult.trim();
+        publicValue = publicValue.trim();
+
+        const button_send = document.getElementById('button_send');
+
+        if (!verifyForm(offerName, promisedResult, publicValue)) {
+            return;
+        }
+
+        const data = {
+            offer_name: offerName,
+            promised_result: promisedResult,
+            public: publicValue
+        };
+
+        const originalText = button_send.textContent;
+        button_send.disabled = true;
+        button_send.textContent = 'Enviando...';
+
+        try {
+            const response = await fetch(API + '/api/send-info', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok === false) {
+                showModal('Ocorreu um erro ao enviar as informações. Por favor, tente novamente.');
+                return;
+            }
+
+            const result = await response.json();
+
+            if (!result.error) {
+
+                if (result.script && result.script.length > 0) {
+                    document.getElementById('result').textContent = result.script;
+                    document.getElementById('container-result').style.display = 'flex';
+                    document.getElementById('form_mini_generator').style.display = 'none';
+                    document.querySelector('.container-modal-alert').style.display = 'none';
+                } else {
+                    showModal('Ocorreu um erro ao gerar o roteiro. Por favor, tente novamente.');
+                }
+
+            } else {
+                showModal(result.message);
+            }
+
+
+        } catch (error) {
+            console.error('Erro ao enviar informações:', error);
+            showModal('Ocorreu um erro ao enviar as informações. Por favor, tente novamente.');
+        }
+        finally {
+            button_send.disabled = false;
+            button_send.textContent = originalText;
+        }
+    }
+
+    function clearResult() {
+        document.getElementById('result').textContent = '';
+        document.getElementById('container-result').style.display = 'none';
+        document.getElementById('form_mini_generator').style.display = 'flex';
+        document.getElementById('offer_name').value = '';
+        document.getElementById('promised_result').value = '';
+        document.getElementById('public').value = '';
+    }
+
+    function verifyForm(offerName, promisedResult, publicValue) {
+
+        if (!offerName || !promisedResult || !publicValue) {
+            showModal('Todos os campos são obrigatórios.');
+            return false;
+        }
+
+        if (offerName.length < 3 || promisedResult.length < 3 || publicValue.length < 3) {
+            showModal('Todos os campos devem ter pelo menos 3 caracteres.');
+            return false;
+        }
+
+        document.querySelector('.container-modal-alert').style.display = 'none';
+        return true;
+    }
+
+    function showModal(message) {
+        document.getElementById('alert-message').textContent = message;
+        document.querySelector('.container-modal-alert').style.display = 'flex';
+        document.querySelector('.alert button').focus();
+    }
+
+    function closeModal() {
+        document.querySelector('.container-modal-alert').style.display = 'none';
+        document.getElementById('offer_name').focus();
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            closeModal();
+        }
+    });
+
+</script>
+
+</html>
